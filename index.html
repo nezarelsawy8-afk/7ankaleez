@@ -129,6 +129,9 @@ h1{margin:0;font:700 34px/1.05 Fredoka,Nunito,sans-serif;color:var(--acc);letter
 .wr-row input.part,.wr-area.part{border-color:var(--gold)}
 .wr-row input.wrong,.wr-area.wrong{border-color:var(--no)}
 .wr-area{min-height:84px;resize:vertical;line-height:1.4}
+.wr-badge.sp{background:transparent;color:transparent}
+.wr-unit{flex:none;font:700 13px Fredoka,Nunito,sans-serif;color:var(--mut);padding:0 2px;white-space:nowrap}
+.wr-num{font-variant-numeric:tabular-nums}
 .ovr-btn{margin-top:8px;border:2px solid var(--gold);background:transparent;color:var(--ink);border-radius:10px;padding:5px 12px;font:700 13px Fredoka,sans-serif;cursor:pointer}
 .ovr-btn:hover{background:var(--gold);color:#2a1d08}
 .rev.part{border-color:var(--gold)}.part .vd{color:#b57d10}
@@ -363,7 +366,7 @@ const PROMPT={lesion:j=>j?'Identify the lesion in this jar:':'Identify the lesio
 async function start(list){await initAudio();bgOff();inExam=true;$('backBtn').style.display='inline-block';finalPlaying=false;TL=cfg.diff*1000;fxStop();
  const pool=list||D.filter(d=>!cfg.ch.size||cfg.ch.has(d.ch));Q=sh(pool).slice(0,Math.min(cfg.n,pool.length));if(list)Q=sh(list);
  Q.forEach(q=>{q.mode=cfg.mode;q.fld=pickField(q)});
- i=0;score=0;pts=0;streak=0;bestStreak=0;Hs=[];sIdx=0;$('tbar').style.opacity=1;hud();
+ i=0;score=0;pts=0;streak=0;bestStreak=0;Hs=[];sIdx=0;$('tbar').style.opacity=cfg.mode==='w'?0:1;hud();
  students.forEach(s=>{if(s)s.visible=true});mics.forEach(m=>m.userData.slide.visible=true);H_reset();hank.exp='neutral';layout(false,true);
  cam.position.set(9.5,4.3,7.5);look.set(0,1.4,-6);introT=2.8;P.innerHTML=who('Let’s go…');toStation(true)}
 const hud=()=>{$('scr').textContent=`⭐ ${pts}  ·  ✓ ${score}`};
@@ -392,21 +395,77 @@ function gradeWritten(inp,ans,curObj){const t=norm(inp);if(!t)return{credit:0,ma
  const credit=ratio>=.75?1:ratio>=.35?.5:0;
  return{credit,matched,missed}}
 const okTxt=(inp,l,curObj)=>gradeWritten(inp,l,curObj).credit>=.5;
-function buildAnswerBox(qText){
+// ---------- written-mode answer field inference ----------
+const AF_UNITW=/^(%|°c|°f|c|f|years?|yrs?|months?|weeks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|million|thousand|billion|kg|g|mg|cm|mm|ml|l|mmhg|bpm|kcal|kj|times|x|per)$/i;
+const AF_CALC=/\b(calculat\w*|comput\w*|estimat\w*|find|work out|how many|how much|ratio|rate|percentage|percent|doubling)\b/i;
+const AF_NAMING=/\b(name|list|state|give|identify|outline|mention|enumerate|write)\b[\s\S]{0,26}?\b(two|three|four|five|six|seven|eight|nine|ten|\d)\b/i;
+const AF_STOP=/^(the|a|an|is|are|was|were|be|been|not|no|used|use|below|above|under|over|about|around|approx\w*|takes?|depends?|each|than|then|and|or|of|in|on|at|to|from|with|for|by|it|its|when|while|after|before)$/i;
+function afStrip(s){return String(s||'').replace(/^\s*\([a-d1-4]\)\s*/i,'').trim()}
+function afUnitOk(u){const f=String(u||'').split('/')[0].trim();return !f||AF_UNITW.test(f)}
+function afKwToks(kw){return String((kw||[]).map(k=>norm(k)).join(' ')).split(' ').filter(Boolean)}
+function afUnitSafe(v,kw){const l=String(v.unit||'').toLowerCase().split(/[^a-z]+/).filter(Boolean);if(!l.length)return true;const t=afKwToks(kw);return !l.some(x=>t.indexOf(x)>=0)}
+function afScan(text){
+ const raw=afStrip(text);
+ const re=/([<>≤≥≈]?\s*\d+(?:[.,]\d+)?)\s*(?:([–—-])\s*(\d+(?:[.,]\d+)?))?\s*(%|°\s*[CF]|[A-Za-z]{2,})?/g;
+ let label='',body=raw;
+ const lm=raw.match(/^([A-Za-z][A-Za-z \/&'’()-]{0,26}?)\s*[:=≈]\s*(.+)$/);
+ if(lm){label=lm[1].trim();body=lm[2].trim()}
+ const vals=[];let m;
+ while((m=re.exec(body)))vals.push({num:m[1].replace(/\s+/g,''),to:m[3]||'',unit:(m[4]||'').replace(/\s+/g,''),cmp:/[<>≤≥≈]/.test(m[1]),range:!!m[3],at:m.index,end:re.lastIndex});
+ if(!vals.length)return{vals:[],valueLike:false,label:''};
+ const after=body.slice(vals[vals.length-1].end).replace(/\([^)]*\)/g,' ').replace(/[^A-Za-z]+/g,' ').split(/\s+/).filter(w=>w&&!AF_UNITW.test(w));
+ const pre=body.slice(0,vals[0].at).replace(/[^A-Za-z ]+/g,' ').split(/\s+/).filter(w=>w&&!AF_UNITW.test(w));
+ vals.forEach((v,i)=>{const seg=body.slice(i?vals[i-1].end:0,v.at);const w=(seg.match(/[A-Za-z][A-Za-z\/-]*/g)||[]).filter(x=>!AF_UNITW.test(x)&&!AF_STOP.test(x));v.label=w.slice(-3).join(' ')});
+ if(vals.length===1&&label)vals[0].label=label;
+ return{vals,valueLike:after.length===0&&pre.length<=2&&!pre.some(w=>AF_STOP.test(w)),label}
+}
+function afNumOk(v,q,kw){return !v.range&&!v.cmp&&afUnitOk(v.unit)&&afUnitSafe(v,kw)&&(!!v.unit||AF_CALC.test(q||''))}
+function afKind(qt,seg,kw){const s=afScan(seg);if(s.valueLike&&s.vals.length===1&&afNumOk(s.vals[0],qt,kw))return'num';const a=String(seg||''),w=a.split(/\s+/).filter(Boolean).length;return(w>=11||a.length>95)?'area':'line'}
+function afParts(qt){const t=String(qt||''),ms=[...t.matchAll(/\(([a-d1-4])\)/gi)];if(ms.length<2)return[];
+ return ms.map((m,k)=>({lbl:m[1],text:t.slice(m.index,k+1<ms.length?ms[k+1].index:t.length).replace(/^\([a-d1-4]\)\s*/i,'').trim()}))}
+function afSegs(a){return String(a||'').split(/\s*;\s*/).map(afStrip).filter(Boolean)}
+function afCells(qt,seg,whole,naming,lbl,kw){
+ const s=afScan(seg||'');
+ if(!naming&&s.valueLike&&s.vals.length>=1&&s.vals.length<=4&&s.vals.every(v=>afNumOk(v,qt,kw))){
+  return s.vals.map((v,i)=>({badge:i?'':lbl,sp:i>0,kind:'num',ph:v.label||(s.vals.length>1?'Value '+(i+1):'Your answer'),unit:v.unit}))}
+ const kd=afKind(qt,seg||whole,kw);
+ return[{badge:lbl,kind:kd,ph:kd==='area'?'Write your answer…':'Type your answer…'}]
+}
+function afRow(c){
+ const b=c.badge?`<span class="wr-badge">${esc(c.badge)}</span>`:(c.sp?`<span class="wr-badge sp"></span>`:'');
+ const u=c.unit?`<span class="wr-unit">${esc(c.unit)}</span>`:'';
+ const inp=c.kind==='area'
+  ?`<textarea class="wr-area wr-inp" rows="3" autocomplete="off" spellcheck="false" placeholder="${esc(c.ph||'Write your answer…')}"></textarea>`
+  :`<input class="wr-inp${c.kind==='num'?' wr-num':''}"${c.kind==='num'?' inputmode="decimal"':''} autocomplete="off" spellcheck="false" placeholder="${esc(c.ph||'Type your answer…')}">`;
+ return `<div class="wr-row">${b}${inp}${u}</div>`
+}
+function buildAnswerBox(qText,ansText,kw){
+ const q=String(qText||''),a=String(ansText||''),P=afParts(q),S=afSegs(a),naming=AF_NAMING.test(q);
+ const btn=`<button class="btn sel" id="sb" style="width:100%">Submit Answer</button>`;
+ if(P.length>=2){const al=S.length===P.length;
+  return `<div class="wr-col" id="wrBox">${P.map((p,k)=>afCells(p.text,al?S[k]:'',a,naming,'('+p.lbl+')',kw).map(afRow).join('')).join('')}${btn}</div>`}
  const numWords={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8};
- const subMatches=[...qText.matchAll(/\(([a-d1-4])\)/gi)].map(m=>m[1]);
- if(subMatches.length>=2){return`<div class="wr-col" id="wrBox">${subMatches.map((lbl,idx)=>`<div class="wr-row"><span class="wr-badge">(${lbl})</span><input class="wr-inp" data-idx="${idx}" autocomplete="off" spellcheck="false" placeholder="Part (${lbl}) answer…"></div>`).join('')}<button class="btn sel" id="sb" style="width:100%">Submit Answer</button></div>`}
- const m=qText.match(/\b(?:list|name|state|give|identify|outline)\s+(two|three|four|five|six|seven|eight|[2-8])\b/i);
- if(m){const count=numWords[m[1].toLowerCase()]||2;return`<div class="wr-col" id="wrBox">${Array.from({length:count},(_,idx)=>`<div class="wr-row"><span class="wr-badge">${idx+1}</span><input class="wr-inp" data-idx="${idx}" autocomplete="off" spellcheck="false" placeholder="Point ${idx+1}…"></div>`).join('')}<button class="btn sel" id="sb" style="width:100%">Submit Answer</button></div>`}
- if(qText.length>95||/\b(define|explain|compare|describe|differentiate|justify)\b/i.test(qText)){return`<div class="wr-col" id="wrBox"><textarea class="wr-area wr-inp" rows="3" autocomplete="off" spellcheck="false" placeholder="Write your answer…"></textarea><button class="btn sel" id="sb" style="width:100%">Submit Answer</button></div>`}
- return`<div class="wr" id="wrBox"><input class="wr-inp" id="ans" autocomplete="off" spellcheck="false" placeholder="Type your answer…"><button class="btn sel" id="sb">Submit</button></div>`}
+ const lm=q.match(/\b(?:list|name|state|give|identify|outline)\s+(two|three|four|five|six|seven|eight|[2-8])\b/i);
+ if(lm){const n=numWords[lm[1].toLowerCase()]||2,al=S.length===n;
+  return `<div class="wr-col" id="wrBox">${Array.from({length:n},(_,k)=>afCells(q,al?S[k]:'',a,naming,String(k+1),kw).map(afRow).join('')).join('')}${btn}</div>`}
+ let cells=null;
+ if(!naming&&S.length>=1&&S.length<=4){const sc=S.map(afScan);
+  if(sc.every(s=>s.valueLike&&s.vals.length===1&&afNumOk(s.vals[0],q,kw)))cells=sc.map(s=>s.vals[0])}
+ if(!cells){const w=afScan(a);if(!naming&&w.valueLike&&w.vals.length>=1&&w.vals.length<=4&&w.vals.every(v=>afNumOk(v,q,kw)))cells=w.vals}
+ if(cells&&cells.length===1){
+  const c=cells[0],num=afNumOk(c,q,kw);
+  return `<div class="wr" id="wrBox"><input class="wr-inp${num?' wr-num':''}" id="ans"${num?' inputmode="decimal"':''} autocomplete="off" spellcheck="false" placeholder="${esc(num&&c.label?c.label:'Type your answer…')}">${c.unit&&num?`<span class="wr-unit">${esc(c.unit)}</span>`:''}<button class="btn sel" id="sb">Submit</button></div>`}
+ if(cells)return `<div class="wr-col" id="wrBox">${cells.map((v,i)=>afRow({kind:'num',ph:v.label||'Value '+(i+1),unit:v.unit})).join('')}${btn}</div>`;
+ const kd=afKind(q,a,kw);
+ if(kd==='area')return `<div class="wr-col" id="wrBox"><textarea class="wr-area wr-inp" rows="3" autocomplete="off" spellcheck="false" placeholder="Write your answer…"></textarea>${btn}</div>`;
+ return `<div class="wr" id="wrBox"><input class="wr-inp" id="ans" autocomplete="off" spellcheck="false" placeholder="Type your answer…"><button class="btn sel" id="sb">Submit</button></div>`}
 function ask(){layout(false,false);const jar=cur.kind==='jar',w=cur.mode==='w',f=cur.fld,ans=cur[f];
- let h=who('')+`<div class="qh"><span class="qn">Question ${i+1} of ${Q.length}</span><div class="tm" id="tm">${cfg.diff}</div></div><div class="q">${esc(cur.q||PROMPT[f](jar))}</div>`;
- if(w){h+=buildAnswerBox(cur.q||'')}
+ let h=who('')+`<div class="qh"><span class="qn">Question ${i+1} of ${Q.length}</span>${w?'':`<div class="tm" id="tm">${cfg.diff}</div>`}</div><div class="q">${esc(cur.q||PROMPT[f](jar))}</div>`;
+ if(w){h+=buildAnswerBox(cur.q||PROMPT[f](jar),ans,cur.keywords)}
  else{if(cur.distractors&&cur.distractors.length>=3){cur.opts=sh([ans,...cur.distractors.slice(0,3)])}else{const used=new Set([norm(ans)]),ds=[],pool=[...new Set(D.map(x=>x[f]).filter(Boolean))],same=pool.filter(v=>D.some(x=>x[f]===v&&x.ch===cur.ch));for(const arr of [sh(same),sh(pool),f==='stain'?sh(EXTRA):[]])for(const v of arr){const k=norm(v);if(ds.length<3&&!used.has(k)){used.add(k);ds.push(v)}}cur.opts=sh([ans,...ds])}h+=`<div class="opts">${cur.opts.map((o,k)=>`<button class="opt" data-k="${k}"><b>${'ABCD'[k]}</b>${esc(o)}</button>`).join('')}</div>`}
  h+=`<div id="rv"></div>`;P.innerHTML=h;say('Time is ticking!');locked=false;
  if(w){const inputs=[...P.querySelectorAll('.wr-inp')];if(inputs[0])inputs[0].focus({preventScroll:true});inputs.forEach((el,idx)=>{el.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(idx<inputs.length-1)inputs[idx+1].focus();else finish()}}});$('sb').onclick=()=>finish()}else P.querySelectorAll('.opt').forEach(b=>b.onclick=()=>finish(+b.dataset.k));
- $('tbar').classList.remove('low');tStart=performance.now();tEnd=tStart+TL;tick()}
+ $('tbar').classList.remove('low');tStart=performance.now();tEnd=tStart+TL;if(!w)tick()}
 document.addEventListener('keydown',e=>{if(!locked&&cur&&cur.mode==='m'&&'1234'.includes(e.key)&&cur.opts&&cur.opts[+e.key-1]!==undefined)finish(+e.key-1)});
 function tick(){const left=Math.max(0,tEnd-performance.now()),s=Math.ceil(left/1000);$('tbar').firstElementChild.style.transform=`scaleX(${left/TL})`;tv.c=String(s).padStart(2,'0');
  const tm=$('tm');if(tm){tm.textContent=s;tm.classList.toggle('low',left<3000)}$('tbar').classList.toggle('low',left<3000);const wh=$('who');wh&&wh.classList.toggle('sw',left<3000);if(left<3000){hank.sweat.visible=true;hank.exp='nerv'}
