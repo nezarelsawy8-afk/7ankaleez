@@ -487,8 +487,8 @@ function finish(k,timeout){if(locked)return;locked=true;cancelAnimationFrame(raf
  <div class="nx"><button class="btn" id="nx">${last?'See results 🏁':'Next question →'}</button><div class="nb"><i id="nbi"></i></div></div></div>`;
  const ovr=$('ovrBtn');if(ovr){ovr.onclick=()=>{const diffCredit=1-rec.credit,bonusGain=Math.round((100+Math.round(left*10))*diffCredit);rec.ok=true;rec.credit=1;score+=diffCredit;pts+=bonusGain;streak++;bestStreak=Math.max(bestStreak,streak);hud();P.querySelectorAll('.wr-inp').forEach(el=>{el.classList.remove('wrong','part');el.classList.add('right')});$('revCard').className='rev ok';$('vdText').innerHTML=`✓ Marked Correct (Manual Override) <span class="pts">+${bonusGain}</span>`;ovr.remove();play(pick('ok',8));say('Overridden — counted as correct!','hop')}}
  $('rv').scrollIntoView({behavior:'smooth',block:'nearest'});
- const nbi=$('nbi'),t0=performance.now(),adv=()=>{cancelAnimationFrame(raf);i++;i>=Q.length?result():toStation(false)};
- $('nx').onclick=adv;(function fr(){const r=Math.max(0,1-(performance.now()-t0)/10000);nbi.style.transform=`scaleX(${r})`;if(r>0)raf=requestAnimationFrame(fr);else adv()})()}
+ const adv=()=>{cancelAnimationFrame(raf);i++;i>=Q.length?result():toStation(false)};
+ const nbi=$('nbi');if(nbi)nbi.parentElement.remove();$('nx').onclick=adv;}
 // ================= RESULT =================
 async function result(){const my=++run;inExam=false;$('backBtn').style.display='none';finalPlaying=true;SL.classList.remove('on');zReset();$('tbar').style.opacity=0;$('cnt').textContent='Exam Result';tv.b='EXAM FINISHED';tv.c='';layout(true);
  const tot=Hs.length,ok=Hs.filter(h=>h.ok).length,pct=Math.round(ok/tot*100),pass=pct>=50,to=Hs.filter(h=>h.to).length,avg=(Hs.reduce((a,h)=>a+h.t,0)/tot).toFixed(1);
