@@ -119,12 +119,25 @@ h1{margin:0;font:700 34px/1.05 Fredoka,Nunito,sans-serif;color:var(--acc);letter
 #ienter{display:none;margin-top:22px;border:0;border-radius:14px;background:#e1a93b;color:#2a1d08;font:700 clamp(16px,3.4vw,22px) Fredoka,sans-serif;letter-spacing:.08em;padding:14px 32px;cursor:pointer;box-shadow:0 5px 0 #a97a1c;animation:pulse 1.4s ease-in-out infinite}
 #ienter.on{display:block}#ienter:active{transform:translateY(3px);box-shadow:0 2px 0 #a97a1c}@keyframes pulse{50%{transform:scale(1.05)}}
 .pts{font:700 14px Fredoka,sans-serif;color:var(--gold)}
+
+.wr-col{display:flex;flex-direction:column;gap:8px}
+.wr-row{display:flex;align-items:center;gap:8px}
+.wr-badge{flex:none;min-width:28px;height:28px;padding:0 6px;border-radius:8px;background:var(--acc);color:#fff;font:700 13px Fredoka,sans-serif;display:grid;place-items:center}
+.wr-row input,.wr-area{flex:1;min-width:0;font:700 16px Nunito,sans-serif;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--chip);color:var(--ink)}
+.wr-row input:focus,.wr-area:focus{outline:none;border-color:var(--acc)}
+.wr-row input.right,.wr-area.right{border-color:var(--ok)}
+.wr-row input.part,.wr-area.part{border-color:var(--gold)}
+.wr-row input.wrong,.wr-area.wrong{border-color:var(--no)}
+.wr-area{min-height:84px;resize:vertical;line-height:1.4}
+.ovr-btn{margin-top:8px;border:2px solid var(--gold);background:transparent;color:var(--ink);border-radius:10px;padding:5px 12px;font:700 13px Fredoka,sans-serif;cursor:pointer}
+.ovr-btn:hover{background:var(--gold);color:#2a1d08}
+.rev.part{border-color:var(--gold)}.part .vd{color:#b57d10}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <div id="tbar"><i></i></div>
-<div id="hud"><span class="pill" id="cnt">Medical Exam Lab</span><span class="sp"></span><span class="pill" id="scr"></span><button class="pill" id="mus" title="Music">🎵</button><button class="pill" id="mute" title="Sound effects">🔊</button></div>
+<div id="hud"><button class="pill" id="backBtn" style="display:none;cursor:pointer" title="Back to Menu">← Menu</button><span class="pill" id="cnt">Medical Exam Lab</span><span class="sp"></span><span class="pill" id="scr"></span><button class="pill" id="mus" title="Music">🎵</button><button class="pill" id="mute" title="Sound effects">🔊</button></div>
 <div id="slide"><div id="frame"><img id="pic" alt="specimen"></div><div id="hint">Scroll / pinch to zoom · drag to move · tap to magnify 🔍</div><div id="zl">1×</div></div>
 <div id="panel" class="tall"></div>
 <canvas id="fx"></canvas>
@@ -288,6 +301,7 @@ const bags={};function pick(p,n){let b=bags[p];if(!b||!b.q.length){let q=sh(Arra
 const bgOn=()=>{if(!bgSrc)bgSrc=play('bg',{loop:true,vol:.35})},bgOff=()=>{if(bgSrc){try{bgSrc.stop()}catch(e){}bgSrc=null}};
 $('mus').onclick=()=>{musicOn=!musicOn;if(mus)mus.gain.value=musicOn?1:0;$('mus').textContent=musicOn?'🎵':'🔕'};
 $('mute').onclick=()=>{sfxOn=!sfxOn;if(sfx)sfx.gain.value=sfxOn?1:0;$('mute').textContent=sfxOn?'🔊':'🔇'};
+$('backBtn').onclick=()=>{if(!inExam||confirm('Return to the main menu? Current exam progress will be lost.')){cancelAnimationFrame(raf);finalPlaying=false;fxStop();bgOn();menu()}};
 
 try{initAudio()}catch(e){}
 function setupIntro(){const it=$('intro');$('ihead').src=HEAD;
@@ -303,7 +317,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const norm=s=>s.toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 function alts(l){const o=[l],m=l.match(/^(.*?)\s*\((.*)\)\s*$/);if(m)o.push(m[1],m[2]);return o.map(norm)}
-const okTxt=(inp,l,curObj)=>{const t=norm(inp);if(!t)return false;if(alts(l).some(a=>lev(t,a)<=Math.min(5,Math.floor(a.length*.2))))return true;if(curObj&&curObj.keywords&&curObj.keywords.length){const hits=curObj.keywords.filter(k=>t.includes(norm(k))).length;return hits>=Math.max(1,Math.ceil(curObj.keywords.length*0.5))}return false};
+
 function say(t,c){const e=$('avt');if(e)e.textContent=t;const a=$('av');if(a&&c){a.style.animation='none';a.offsetWidth;a.style.animation=c==='hop'?'hop .6s':'shk .5s'}}
 const who=t=>`<div class="who" id="who"><img id="av" src="${HEAD}" alt="Hankalez"><div class="t" id="avt">${t}</div></div>`;
 const sty=document.createElement('style');sty.textContent='@keyframes hop{35%{transform:translateY(-14px)}}@keyframes shk{20%{transform:translateX(-6px) rotate(-6deg)}50%{transform:translateX(6px) rotate(6deg)}80%{transform:translateX(-3px)}}';document.head.appendChild(sty);
@@ -320,9 +334,9 @@ FR.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;
 FR.addEventListener('pointerup',e=>{if(ptr.has(e.pointerId)){ptr.delete(e.pointerId);if(!ptr.size&&moved<8)zoomAt(e.clientX,e.clientY,Z.s>1?1:3)}pinch0=0});
 FR.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId)});
 // ================= MENU =================
-const cfg={mode:'m',ch:new Set(),n:10,diff:15,topic:'l'},EXTRA=['PAS','Masson’s Trichrome','Ziehl–Neelsen','Congo Red','Gram','Sudan III'];
+const cfg={mode:'w',ch:new Set(),n:10,diff:60,topic:'l'},EXTRA=['PAS','Masson’s Trichrome','Ziehl–Neelsen','Congo Red','Gram','Sudan III'];
 const chip=(k,t,on,a)=>`<button class="btn${on?' sel':''}" data-${a}="${k}">${t}</button>`;
-function menu(){run++;inExam=false;SL.classList.remove('on');zReset();$('tbar').style.opacity=0;$('cnt').textContent='🩺 Medical Exam Lab';$('scr').textContent='';tv.c='';tv.b='PRACTICAL EXAM';hank.G.rotation.z=0;H_reset();hank.exp='neutral';
+function menu(){run++;inExam=false;$('backBtn').style.display='none';SL.classList.remove('on');zReset();$('tbar').style.opacity=0;$('cnt').textContent='🩺 Medical Exam Lab';$('scr').textContent='';tv.c='';tv.b='PRACTICAL EXAM';hank.G.rotation.z=0;H_reset();hank.exp='neutral';
  curS=0;aimSun();hank.G.position.copy(standAt(0));hank.pose='idle';camMode='orbit';layout(true);
  const best=store.get('hk_best',0),miss=store.get('hk_miss',{}),weak=Object.entries(miss).sort((a,b)=>b[1]-a[1]).slice(0,3).map(a=>a[0]);
  P.innerHTML=who('Ready for the exam, doctor?')+`<h1>HANKALEZ<br>MED EXAM</h1><p class="sub">Walk to each station, inspect the case card and answer each question before time runs out.</p>
@@ -346,7 +360,7 @@ let run=0,Q=[],Hs=[],i=0,score=0,pts=0,streak=0,bestStreak=0,locked=true,cur,raf
 const jarG=new T3.Group();(()=>{const gl=new T3.Mesh(new T3.CylinderGeometry(.2,.2,.5,20,1,true),new T3.MeshStandardMaterial({color:0xcfe6ee,transparent:true,opacity:.28,roughness:.05,side:T3.DoubleSide}));gl.position.y=.25;const lid=new T3.Mesh(new T3.CylinderGeometry(.21,.21,.04,20),MT(0x777b80));lid.position.y=.52;const liq=new T3.Mesh(new T3.CylinderGeometry(.19,.19,.42,20),new T3.MeshStandardMaterial({color:0xd08a1c,transparent:true,opacity:.75}));liq.position.y=.23;const bs=new T3.Mesh(new T3.CylinderGeometry(.2,.2,.02,20),MT(0x777b80));bs.position.y=.01;const bl=new T3.Mesh(new T3.SphereGeometry(.11,14,10),MT(0xb87a55));bl.scale.set(1,1.25,.85);bl.position.y=.24;jarG.add(gl,liq,bl,lid,bs);jarG.scale.setScalar(1.25);jarG.visible=false;scene.add(jarG)})();
 function pickField(q){return 'lesion'}
 const PROMPT={lesion:j=>j?'Identify the lesion in this jar:':'Identify the lesion in this slide:',organ:()=>'Which organ is this specimen from?',stain:()=>'Which stain was used on this slide?'};
-async function start(list){await initAudio();bgOff();inExam=true;finalPlaying=false;TL=cfg.diff*1000;fxStop();
+async function start(list){await initAudio();bgOff();inExam=true;$('backBtn').style.display='inline-block';finalPlaying=false;TL=cfg.diff*1000;fxStop();
  const pool=list||D.filter(d=>!cfg.ch.size||cfg.ch.has(d.ch));Q=sh(pool).slice(0,Math.min(cfg.n,pool.length));if(list)Q=sh(list);
  Q.forEach(q=>{q.mode=cfg.mode;q.fld=pickField(q)});
  i=0;score=0;pts=0;streak=0;bestStreak=0;Hs=[];sIdx=0;$('tbar').style.opacity=1;hud();
@@ -367,34 +381,57 @@ async function toStation(first){const my=++run;locked=true;cancelAnimationFrame(
  pic.src=cur.img;FR.classList.toggle('jar',jar);if(!pic.complete)await new Promise(r=>{pic.onload=r;pic.onerror=r});
  pic.style.animation='none';pic.offsetWidth;
  SL.classList.add('on');if(my!==run)return;ask()}
+function fuzzyWordMatch(word,target){if(word===target)return true;if(Math.abs(word.length-target.length)>2)return false;const maxErr=target.length<=3?0:target.length<=6?1:2;return lev(word,target)<=maxErr}
+function gradeWritten(inp,ans,curObj){const t=norm(inp);if(!t)return{credit:0,matched:[],missed:(curObj&&curObj.keywords)||[]};
+ if(alts(ans).some(a=>lev(t,a)<=Math.min(5,Math.floor(a.length*.22))))return{credit:1,matched:(curObj&&curObj.keywords)||[ans],missed:[]};
+ const userWords=t.split(' ').filter(Boolean);
+ const keys=(curObj&&curObj.keywords&&curObj.keywords.length)?curObj.keywords:norm(ans).split(' ').filter(w=>w.length>3);
+ const matched=[],missed=[];
+ for(const kw of keys){const kwTokens=norm(kw).split(' ').filter(Boolean);const hit=kwTokens.every(kt=>userWords.some(uw=>fuzzyWordMatch(uw,kt)));(hit?matched:missed).push(kw)}
+ const ratio=keys.length?matched.length/keys.length:0;
+ const credit=ratio>=.75?1:ratio>=.35?.5:0;
+ return{credit,matched,missed}}
+const okTxt=(inp,l,curObj)=>gradeWritten(inp,l,curObj).credit>=.5;
+function buildAnswerBox(qText){
+ const numWords={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8};
+ const subMatches=[...qText.matchAll(/\(([a-d1-4])\)/gi)].map(m=>m[1]);
+ if(subMatches.length>=2){return`<div class="wr-col" id="wrBox">${subMatches.map((lbl,idx)=>`<div class="wr-row"><span class="wr-badge">(${lbl})</span><input class="wr-inp" data-idx="${idx}" autocomplete="off" spellcheck="false" placeholder="Part (${lbl}) answer…"></div>`).join('')}<button class="btn sel" id="sb" style="width:100%">Submit Answer</button></div>`}
+ const m=qText.match(/\b(?:list|name|state|give|identify|outline)\s+(two|three|four|five|six|seven|eight|[2-8])\b/i);
+ if(m){const count=numWords[m[1].toLowerCase()]||2;return`<div class="wr-col" id="wrBox">${Array.from({length:count},(_,idx)=>`<div class="wr-row"><span class="wr-badge">${idx+1}</span><input class="wr-inp" data-idx="${idx}" autocomplete="off" spellcheck="false" placeholder="Point ${idx+1}…"></div>`).join('')}<button class="btn sel" id="sb" style="width:100%">Submit Answer</button></div>`}
+ if(qText.length>95||/\b(define|explain|compare|describe|differentiate|justify)\b/i.test(qText)){return`<div class="wr-col" id="wrBox"><textarea class="wr-area wr-inp" rows="3" autocomplete="off" spellcheck="false" placeholder="Write your answer…"></textarea><button class="btn sel" id="sb" style="width:100%">Submit Answer</button></div>`}
+ return`<div class="wr" id="wrBox"><input class="wr-inp" id="ans" autocomplete="off" spellcheck="false" placeholder="Type your answer…"><button class="btn sel" id="sb">Submit</button></div>`}
 function ask(){layout(false,false);const jar=cur.kind==='jar',w=cur.mode==='w',f=cur.fld,ans=cur[f];
  let h=who('')+`<div class="qh"><span class="qn">Question ${i+1} of ${Q.length}</span><div class="tm" id="tm">${cfg.diff}</div></div><div class="q">${esc(cur.q||PROMPT[f](jar))}</div>`;
- if(w)h+=`<div class="wr"><input id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer…"><button class="btn sel" id="sb">Submit</button></div>`;
+ if(w){h+=buildAnswerBox(cur.q||'')}
  else{if(cur.distractors&&cur.distractors.length>=3){cur.opts=sh([ans,...cur.distractors.slice(0,3)])}else{const used=new Set([norm(ans)]),ds=[],pool=[...new Set(D.map(x=>x[f]).filter(Boolean))],same=pool.filter(v=>D.some(x=>x[f]===v&&x.ch===cur.ch));for(const arr of [sh(same),sh(pool),f==='stain'?sh(EXTRA):[]])for(const v of arr){const k=norm(v);if(ds.length<3&&!used.has(k)){used.add(k);ds.push(v)}}cur.opts=sh([ans,...ds])}h+=`<div class="opts">${cur.opts.map((o,k)=>`<button class="opt" data-k="${k}"><b>${'ABCD'[k]}</b>${esc(o)}</button>`).join('')}</div>`}
  h+=`<div id="rv"></div>`;P.innerHTML=h;say('Time is ticking!');locked=false;
- if(w){const a=$('ans');a.focus({preventScroll:true});a.onkeydown=e=>{if(e.key==='Enter')finish()};$('sb').onclick=()=>finish()}else P.querySelectorAll('.opt').forEach(b=>b.onclick=()=>finish(+b.dataset.k));
+ if(w){const inputs=[...P.querySelectorAll('.wr-inp')];if(inputs[0])inputs[0].focus({preventScroll:true});inputs.forEach((el,idx)=>{el.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(idx<inputs.length-1)inputs[idx+1].focus();else finish()}}});$('sb').onclick=()=>finish()}else P.querySelectorAll('.opt').forEach(b=>b.onclick=()=>finish(+b.dataset.k));
  $('tbar').classList.remove('low');tStart=performance.now();tEnd=tStart+TL;tick()}
 document.addEventListener('keydown',e=>{if(!locked&&cur&&cur.mode==='m'&&'1234'.includes(e.key)&&cur.opts&&cur.opts[+e.key-1]!==undefined)finish(+e.key-1)});
 function tick(){const left=Math.max(0,tEnd-performance.now()),s=Math.ceil(left/1000);$('tbar').firstElementChild.style.transform=`scaleX(${left/TL})`;tv.c=String(s).padStart(2,'0');
  const tm=$('tm');if(tm){tm.textContent=s;tm.classList.toggle('low',left<3000)}$('tbar').classList.toggle('low',left<3000);const wh=$('who');wh&&wh.classList.toggle('sw',left<3000);if(left<3000){hank.sweat.visible=true;hank.exp='nerv'}
  if(left<=0)return finish(null,true);raf=requestAnimationFrame(tick)}
-function finish(k,timeout){if(locked)return;locked=true;cancelAnimationFrame(raf);let ok=false,mine='';const f=cur.fld,ans=cur[f],used=(performance.now()-tStart)/1000,left=Math.max(0,cfg.diff-used);
- if(cur.mode==='m'){if(k!=null){mine=cur.opts[k];ok=mine===ans}P.querySelectorAll('.opt').forEach((b,j)=>{b.disabled=true;if(cur.opts[j]===ans)b.classList.add('right');else if(j===k)b.classList.add('wrong')})}
- else{const a=$('ans');mine=a.value.trim();ok=okTxt(mine,ans,cur);a.disabled=true;a.classList.add(ok?'right':'wrong');$('sb').disabled=true}
- Hs.push({d:cur,ok,mine,f,to:!!timeout&&!mine,t:Math.min(cfg.diff,used)});const wh=$('who');wh&&wh.classList.remove('sw');hank.sweat.visible=false;let gain=0;
- if(ok){streak++;bestStreak=Math.max(bestStreak,streak);gain=100+Math.round(left*10)+Math.min(streak-1,5)*25;pts+=gain;score++;play(pick('ok',8));say(['Yes! Nailed it!','Genius, doctor!','That is Hankalez Medicine!'][Math.floor(Math.random()*3)],'hop');hank.hop=1;hank.exp='happy'}
+function finish(k,timeout){if(locked)return;locked=true;cancelAnimationFrame(raf);let credit=0,mine='',gradeInfo=null;const f=cur.fld,ans=cur[f],used=(performance.now()-tStart)/1000,left=Math.max(0,cfg.diff-used);
+ if(cur.mode==='m'){if(k!=null){mine=cur.opts[k];credit=mine===ans?1:0}P.querySelectorAll('.opt').forEach((b,j)=>{b.disabled=true;if(cur.opts[j]===ans)b.classList.add('right');else if(j===k)b.classList.add('wrong')})}
+ else{const inputs=[...P.querySelectorAll('.wr-inp')];mine=inputs.map(el=>{const val=el.value.trim();const badge=el.parentElement.querySelector('.wr-badge');return val?(badge?`${badge.textContent} ${val}`:val):''}).filter(Boolean).join(' | ');gradeInfo=gradeWritten(mine,ans,cur);credit=gradeInfo.credit;const cls=credit===1?'right':credit>0?'part':'wrong';inputs.forEach(el=>{el.disabled=true;el.classList.add(cls)});$('sb').disabled=true}
+ const ok=credit===1,isPart=credit>0&&credit<1,rec={d:cur,ok,credit,mine,f,to:!!timeout&&!mine,t:Math.min(cfg.diff,used)};Hs.push(rec);
+ const wh=$('who');wh&&wh.classList.remove('sw');hank.sweat.visible=false;let gain=0;
+ if(credit>0){if(ok){streak++;bestStreak=Math.max(bestStreak,streak)}gain=Math.round((100+Math.round(left*10)+Math.min(streak,5)*25)*credit);pts+=gain;score+=credit;play(pick('ok',8));say(ok?['Yes! Nailed it!','Genius, doctor!','That is Hankalez Medicine!'][Math.floor(Math.random()*3)]:'Partial credit, doctor!','hop');hank.hop=1;hank.exp='happy'}
  else{streak=0;play(pick('no',4));say(timeout&&!mine?'Time is up!':'Oh no…','shake');hank.shake=1;hank.exp='sad';const m=store.get('hk_miss',{});m[cur.organ]=(m[cur.organ]||0)+1;store.set('hk_miss',m)}
- hud();const last=i===Q.length-1,to=timeout&&!mine;
- $('rv').innerHTML=`<div class="rev ${ok?'ok':'no'}"><div class="vd">${ok?'✓ Correct!':(to?'⏰ Time’s up!':'✗ Wrong answer')}${ok?` <span class="pts">+${gain}${streak>1?` · 🔥 x${streak}`:''}</span>`:''}</div>
- ${ok?'':`<div style="margin-top:4px;font-weight:700">Correct answer: <b>${esc(ans)}</b>${mine&&cur.mode==='w'?`<br>Your answer: ${esc(mine)}`:''}</div>`}
+ hud();const last=i===Q.length-1,to=timeout&&!mine,statusClass=ok?'ok':isPart?'part':'no',verdictText=ok?'✓ Correct!':isPart?'◐ Partial Credit (50%)':(to?'⏰ Time’s up!':'✗ Wrong answer');
+ $('rv').innerHTML=`<div class="rev ${statusClass}" id="revCard"><div class="vd" id="vdText">${verdictText}${gain?` <span class="pts">+${gain}${streak>1?` · 🔥 x${streak}`:''}</span>`:''}</div>
+ ${ok?'':`<div style="margin-top:4px;font-weight:700">Model answer: <b>${esc(ans)}</b>${mine&&cur.mode==='w'?`<br>Your answer: ${esc(mine)}`:''}</div>`}
+ ${gradeInfo&&gradeInfo.missed.length&&!ok?`<div style="margin-top:4px;font-size:13px;color:var(--mut)">Missed key terms: <b>${gradeInfo.missed.map(esc).join(', ')}</b></div>`:''}
+ ${cur.mode==='w'&&!ok?`<button class="ovr-btn" id="ovrBtn">✓ Override: Count My Answer as Correct</button>`:''}
  <div class="chips">${f!=='lesion'?`<span class="chip">${esc(cur.lesion)}</span>`:''}${f!=='organ'?`<span class="chip">${esc(cur.organ)}</span>`:''}<span class="chip">${esc(cur.stain)}</span></div>
  <div class="cm">Comment</div><ul>${cur.comment.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
  <div class="nx"><button class="btn" id="nx">${last?'See results 🏁':'Next question →'}</button><div class="nb"><i id="nbi"></i></div></div></div>`;
+ const ovr=$('ovrBtn');if(ovr){ovr.onclick=()=>{const diffCredit=1-rec.credit,bonusGain=Math.round((100+Math.round(left*10))*diffCredit);rec.ok=true;rec.credit=1;score+=diffCredit;pts+=bonusGain;streak++;bestStreak=Math.max(bestStreak,streak);hud();P.querySelectorAll('.wr-inp').forEach(el=>{el.classList.remove('wrong','part');el.classList.add('right')});$('revCard').className='rev ok';$('vdText').innerHTML=`✓ Marked Correct (Manual Override) <span class="pts">+${bonusGain}</span>`;ovr.remove();play(pick('ok',8));say('Overridden — counted as correct!','hop')}}
  $('rv').scrollIntoView({behavior:'smooth',block:'nearest'});
  const nbi=$('nbi'),t0=performance.now(),adv=()=>{cancelAnimationFrame(raf);i++;i>=Q.length?result():toStation(false)};
  $('nx').onclick=adv;(function fr(){const r=Math.max(0,1-(performance.now()-t0)/10000);nbi.style.transform=`scaleX(${r})`;if(r>0)raf=requestAnimationFrame(fr);else adv()})()}
 // ================= RESULT =================
-async function result(){const my=++run;inExam=false;finalPlaying=true;SL.classList.remove('on');zReset();$('tbar').style.opacity=0;$('cnt').textContent='Exam Result';tv.b='EXAM FINISHED';tv.c='';layout(true);
+async function result(){const my=++run;inExam=false;$('backBtn').style.display='none';finalPlaying=true;SL.classList.remove('on');zReset();$('tbar').style.opacity=0;$('cnt').textContent='Exam Result';tv.b='EXAM FINISHED';tv.c='';layout(true);
  const tot=Hs.length,ok=Hs.filter(h=>h.ok).length,pct=Math.round(ok/tot*100),pass=pct>=50,to=Hs.filter(h=>h.to).length,avg=(Hs.reduce((a,h)=>a+h.t,0)/tot).toFixed(1);
  const prev=store.get('hk_best',0),rec=pts>prev&&pts>0;if(rec)store.set('hk_best',pts);
  play(pass?pick('win',3):pick('fail',4),{end:()=>{finalPlaying=false;bgOn()}});
